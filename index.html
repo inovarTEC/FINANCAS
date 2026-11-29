@@ -41,7 +41,8 @@ html[data-esp=trabalho] .espb button.on{background:#D97706;border-color:#D97706;
 .kpi small{font-size:calc(10px*var(--fs));color:var(--mu)}
 .act{border:1px solid var(--bd);background:var(--card);border-radius:var(--r);padding:13px;text-align:left;cursor:pointer;box-shadow:var(--sh);color:var(--tx);display:flex;flex-direction:column;gap:5px}
 .act i{font-style:normal;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:21px}
-.act strong{font-size:calc(14px*var(--fs))}.act span{font-size:calc(11px*var(--fs));color:var(--mu)}
+.act strong{font-size:calc(14px*var(--fs))}.g2>.act:last-child:nth-child(odd){grid-column:1/-1}
+.act span{font-size:calc(11px*var(--fs));color:var(--mu)}
 .dn{display:flex;align-items:center;gap:16px}
 .donut{width:112px;height:112px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--bd)}
 .donut b{width:70px;height:70px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mu);text-align:center}
@@ -135,7 +136,6 @@ html.lock,html.lock body{overflow:hidden}
  <div class="g2" style="margin-bottom:12px">
   <button class="act" id="bC" onclick="openRec('c')"><i style="background:#DCFCE7">⛽</i><strong>Abastecer</strong><span>Combustível e média km/l</span></button>
   <button class="act" onclick="openRec('o')"><i style="background:#DBEAFE">🔧</i><strong id="bOt">Oficina e peças</strong><span>Peças, mão de obra, agenda</span></button>
-  <button class="act" onclick="voz()"><i style="background:#EDE9FE">🎙️</i><strong>Ditar por voz</strong><span>Fale e o app preenche</span></button>
   <button class="act" id="bI" onclick="openRec('i')"><i style="background:#FFEDD5">📄</i><strong>IPVA e taxas</strong><span>Impostos e multas</span></button>
  </div>
  <div class="card"><div class="ct">📊 Onde foi seu dinheiro</div><div class="dn"><div class="donut" id="dn"><b id="dnt"></b></div><div class="lg" id="lg"></div></div><div class="ins" id="ins"></div></div>
@@ -853,7 +853,7 @@ function alHtml(ag,pend){const it=[],P=h=>{const x={h,p:'geral',car:0,k:'',m:'f'
  return (vis.length?(alAll?vis:vis.slice(0,5)).map(row).join('')+(vis.length>5?'<button class="btn s" onclick="alMais()">'+(alAll?'Ver menos':'Ver mais ('+(vis.length-5)+')')+'</button>':''):'<div class="emp">Nenhum alerta por enquanto.</div>')+(hid.length?'<div class="emp" style="cursor:pointer" onclick="alVer()">💤 '+hid.length+' adiado'+(hid.length>1?'s':'')+' • '+(alSh?'ocultar':'ver')+'</div>'+(alSh?hid.map(row).join(''):''):'')}
 function alVer(){alSh=!alSh;render()}
 function alSoneca(k,m){S.snooze=S.snooze||{};Object.keys(S.snooze).forEach(q=>{if(S.snooze[q]!='9999-12-31'&&S.snooze[q]<=hoje())delete S.snooze[q]});S.snooze[k]=m=='d'?'9999-12-31':addD(hoje(),1);save();render();toast(m=='d'?'Aviso dispensado':'Aviso adiado até amanhã')}
-const APP_V='v39',MPN={apple:'Apple Maps',google:'Google Maps',waze:'Waze'},mapaLbl=()=>'🗺️ Abrir no '+(isIOS()?MPN[S.mapa||'apple']:'mapa'),isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const APP_V='v40',MPN={apple:'Apple Maps',google:'Google Maps',waze:'Waze'},mapaLbl=()=>'🗺️ Abrir no '+(isIOS()?MPN[S.mapa||'apple']:'mapa'),isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function zapUrl(n,t){return isIOS()?'whatsapp://send?'+(n?'phone='+n+'&':'')+'text='+encodeURIComponent(t):'https://wa.me/'+n+'?text='+encodeURIComponent(t)}
 function navClear(){try{localStorage.removeItem(KEY+'_nav')}catch(e){}}
 function navSave(){try{const m=document.querySelector('.mo.on'),t=document.querySelector('.tab.on'),q=(sel,k)=>{const b=document.querySelector(sel+' button.on');return b?b.dataset[k]||'':''};
@@ -1082,10 +1082,6 @@ function desfazer(){try{const p=undoInfo();if(!p)throw 0;if(!carregar(JSON.parse
   if(!confirm('Voltar aos dados de '+new Date(p.em).toLocaleString('pt-BR')+'?'))return;
   const cur=S;S=carregar(JSON.parse(JSON.stringify(p.d)));try{localStorage.setItem(KEY+'_prev',JSON.stringify({em:Date.now(),d:cur}))}catch(e){}
   save();applyTheme(S.tema||'executivo');render();closeM();toast('Dados anteriores restaurados')}catch(e){toast('Não há cópia anterior para voltar.')}}
-
-function voz(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;openRec('o');
- if(!SR){toast('Seu navegador não tem ditado por voz. Preencha à mão.');return}
- try{const r=new SR();r.lang='pt-BR';r.onresult=e=>{const s=e.results[0][0].transcript,n=s.match(/\d+[.,]?\d*/);$('rds').value=s;if(n&&!$('rp').value)$('rp').value=n[0].replace(',','.');toast('Confira os dados ditados')};r.onerror=()=>toast('Não consegui ouvir. Tente de novo.');r.start();toast('🎙️ Fale agora: serviço e valor')}catch(e){toast('Não foi possível usar o microfone')}}
 
 function render(){home();hist();chk();man();calc();casa();lstR('trab');contas();plano();trR();agR();aplicaEsp()}
 applyTheme(S.tema||(matchMedia('(prefers-color-scheme: dark)').matches?'noturno':'executivo'));
