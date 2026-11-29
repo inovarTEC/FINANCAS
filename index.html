@@ -412,6 +412,7 @@ html.lock,html.lock body{overflow:hidden}
  <button class="btn s" onclick="closeM();openRel()">📄 Relatório de despesas (PDF)</button>
  <button class="btn s" onclick="closeM();openCsv()">📤 Exportar todos os lançamentos (CSV)</button>
  <button class="btn s" onclick="closeM();openBk()">💾 Backup dos dados</button>
+ <small id="ajBks" style="color:var(--mu);display:block;margin:-4px 0 8px"></small>
  <button class="btn s" style="color:#DC2626;border-color:#DC2626" onclick="closeM();limpar()">🧹 Apagar todos os dados</button>
  <div class="lg" style="text-align:center;margin-top:12px">AutoGestor Pro <span id="ajV"></span></div>
 </div></div>
@@ -426,13 +427,20 @@ html.lock,html.lock body{overflow:hidden}
 
 <div class="mo" id="mBk"><div class="mb">
  <div class="mh"><span>Backup dos dados</span><button class="ib" onclick="closeM()">✖</button></div>
- <label>Copie este texto e guarde. Para restaurar, cole um backup aqui e toque em Restaurar.</label>
  <div class="ins" id="bks" style="margin:8px 0"></div>
- <textarea id="bk" rows="8"></textarea>
- <button class="btn s" onclick="$('bk').select();try{navigator.clipboard.writeText($('bk').value).then(function(){toast('Backup copiado');bkOk()},function(){toast('Selecione e copie o texto')})}catch(e){toast('Selecione e copie o texto')}">📋 Copiar backup</button>
- <button class="btn" onclick="restore()">♻️ Restaurar</button>
+ <div class="ct" style="margin:10px 0 4px">💾 Salvar backup</div>
+ <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bkPw" onchange="bkPwT()" style="width:auto;margin:0">🔒 Proteger com senha (recomendado se for enviar por e-mail ou WhatsApp)</label>
+ <div id="bkPwF" style="display:none"><input id="bkP1" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="new-password" style="margin-top:8px"><input id="bkP2" type="password" placeholder="Repita a senha" autocomplete="new-password" style="margin-top:6px"><input id="bkH" maxlength="60" placeholder="Dica de senha (opcional, fica visível no arquivo)" style="margin-top:6px"><small style="color:var(--mu)">Anote a senha em um lugar seguro. Sem ela, este backup não pode ser aberto por ninguém, nem por nós.</small></div>
+ <button class="btn" onclick="bkGerar()">Gerar backup</button>
+ <div class="ins" id="bkR" style="display:none;margin-top:8px"></div>
+ <button class="btn" id="bkSv" style="display:none" onclick="bkSalvar()">📤 Salvar ou enviar</button>
+ <div class="ct" style="margin:16px 0 4px">♻️ Restaurar</div>
+ <button class="btn s" onclick="$('bkF').click()">📂 Escolher arquivo de backup</button>
+ <input type="file" id="bkF" accept=".json,application/json" style="display:none" onchange="bkLer(this)">
+ <div id="bkPv" style="display:none;margin-top:8px"></div>
  <button class="btn s" id="bkU" style="display:none" onclick="desfazer()">↩️ Desfazer última restauração</button>
- <button class="btn s dlb" style="display:none" onclick="saveFile('backup-autogestor.json',$('bk').value)">💾 Salvar arquivo .json</button>
+ <div class="ct" style="margin:16px 0 4px">🔔 Lembrar de fazer backup</div>
+ <select id="bkFr" onchange="bkFreq(this.value)"><option value="sem">Toda semana</option><option value="q15">A cada 15 dias</option><option value="mes">Todo mês</option></select>
 </div></div>
 
 <div id="rep"></div>
@@ -497,7 +505,7 @@ function carregar(raw){
  const p=isO(x.plano)?x.plano:{};
  out.plano.sal=Math.max(0,nm(p.sal));let gu=nm(p.gu,10),iv=nm(p.iv,10);if(gu<0||iv<0||gu+iv>100){gu=10;iv=10}out.plano.gu=gu;out.plano.iv=iv;
  arO(p.extras).forEach(e=>{e.id=nm(e.id,Date.now()+out.plano.extras.length);e.nome=String(e.nome==null?'':e.nome);e.v=nm(e.v);out.plano.extras.push(e)});
- const b=isO(x.bk)?x.bk:{};out.bk={ult:Math.max(0,nm(b.ult)),cnt:Math.max(0,nm(b.cnt)),adiar:Math.max(0,nm(b.adiar))};{const sn=isO(x.snooze)?x.snooze:{};out.snooze={};Object.keys(sn).slice(0,300).forEach(k=>{if(/^[\w:-]{1,60}$/.test(k)&&/^\d{4}-\d{2}-\d{2}$/.test(String(sn[k])))out.snooze[k]=String(sn[k])})}
+ const b=isO(x.bk)?x.bk:{};out.bk={ult:Math.max(0,nm(b.ult)),cnt:Math.max(0,nm(b.cnt)),adiar:Math.max(0,nm(b.adiar)),freq:['sem','q15','mes'].includes(b.freq)?b.freq:'q15'};{const sn=isO(x.snooze)?x.snooze:{};out.snooze={};Object.keys(sn).slice(0,300).forEach(k=>{if(/^[\w:-]{1,60}$/.test(k)&&/^\d{4}-\d{2}-\d{2}$/.test(String(sn[k])))out.snooze[k]=String(sn[k])})}
  arO(x.obj).forEach(o=>{const mt=nm(o.meta),pz=String(o.prazo);if(!(mt>0)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(pz)||out.obj.length>=3){DROP++;return}
   out.obj.push({id:nm(o.id,Date.now()+out.obj.length),nome:String(o.nome==null?'':o.nome).slice(0,40),ic:OBI.includes(o.ic)?o.ic:'🎯',meta:mt,saldo:Math.max(0,nm(o.saldo)),prazo:pz,onde:OBO.includes(o.onde)?o.onde:'Outro',mk:Math.max(0,Math.min(100,nm(o.mk)))})});
  const tr=isO(x.trab)?x.trab:{},okD=d=>/^\d{4}-\d{2}-\d{2}/.test(d),tx=(v,n)=>String(v==null?'':v).slice(0,n);
@@ -798,7 +806,7 @@ function ajTema(){document.querySelectorAll('#ajth button').forEach(b=>b.classLi
 function setTema(t){applyTheme(t);ajTema()}
 function ajMapa(){document.querySelectorAll('#ajmp button').forEach(b=>b.classList.toggle('on',b.dataset.mp==(S.mapa||'apple')))}
 function setMapa(m){S.mapa=m;save();ajMapa()}
-function openAj(){$('ajAt').value=S.trab.ativ;$('ajNm').value=S.trab.eu.nome;$('ajTl').value=S.trab.eu.tel;ajTema();ajMapa();$('ajV').textContent=APP_V;$('mAj').classList.add('on')}
+function openAj(){$('ajAt').value=S.trab.ativ;$('ajNm').value=S.trab.eu.nome;$('ajTl').value=S.trab.eu.tel;ajTema();ajMapa();bkStat();$('ajV').textContent=APP_V;$('mAj').classList.add('on')}
 function go(t){if(!TABS[S.esp].includes(t))t='inicio';document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id=='t-'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));scrollTo(0,0);if(t=='prof')calc();if(t=='inicio')home()}
 function inPer(r,p){const d=new Date(r.dt),n=new Date();if(isNaN(d))return false;if(p=='sem')return n-d<=7*864e5&&d<=n;if(p=='mes')return d.getMonth()==n.getMonth()&&d.getFullYear()==n.getFullYear();return d.getFullYear()==n.getFullYear()}
 const carsE=()=>S.cars.filter(c=>c.uso==S.esp),curE=()=>S.esp=='trabalho'?S.trab.cur:S.cur,car=()=>carsE().find(c=>c.id==curE())||carsE()[0]||NOCAR,NOCAR={id:0,tipo:'carro',nome:'',km:0,ki:0,chk:[]},vn=c=>c.nome||c.mo||c.m||'Veículo',ic=c=>c.el?TI.ebike:TI[c.tipo];
@@ -845,7 +853,7 @@ function alHtml(ag,pend){const it=[],P=h=>{const x={h,p:'geral',car:0,k:'',m:'f'
  return (vis.length?(alAll?vis:vis.slice(0,5)).map(row).join('')+(vis.length>5?'<button class="btn s" onclick="alMais()">'+(alAll?'Ver menos':'Ver mais ('+(vis.length-5)+')')+'</button>':''):'<div class="emp">Nenhum alerta por enquanto.</div>')+(hid.length?'<div class="emp" style="cursor:pointer" onclick="alVer()">💤 '+hid.length+' adiado'+(hid.length>1?'s':'')+' • '+(alSh?'ocultar':'ver')+'</div>'+(alSh?hid.map(row).join(''):''):'')}
 function alVer(){alSh=!alSh;render()}
 function alSoneca(k,m){S.snooze=S.snooze||{};Object.keys(S.snooze).forEach(q=>{if(S.snooze[q]!='9999-12-31'&&S.snooze[q]<=hoje())delete S.snooze[q]});S.snooze[k]=m=='d'?'9999-12-31':addD(hoje(),1);save();render();toast(m=='d'?'Aviso dispensado':'Aviso adiado até amanhã')}
-const APP_V='v38',MPN={apple:'Apple Maps',google:'Google Maps',waze:'Waze'},mapaLbl=()=>'🗺️ Abrir no '+(isIOS()?MPN[S.mapa||'apple']:'mapa'),isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const APP_V='v39',MPN={apple:'Apple Maps',google:'Google Maps',waze:'Waze'},mapaLbl=()=>'🗺️ Abrir no '+(isIOS()?MPN[S.mapa||'apple']:'mapa'),isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function zapUrl(n,t){return isIOS()?'whatsapp://send?'+(n?'phone='+n+'&':'')+'text='+encodeURIComponent(t):'https://wa.me/'+n+'?text='+encodeURIComponent(t)}
 function navClear(){try{localStorage.removeItem(KEY+'_nav')}catch(e){}}
 function navSave(){try{const m=document.querySelector('.mo.on'),t=document.querySelector('.tab.on'),q=(sel,k)=>{const b=document.querySelector(sel+' button.on');return b?b.dataset[k]||'':''};
@@ -1028,20 +1036,48 @@ function relGerar(){const sc=$('rlS').value,per=relPer,det=relDet;let pf='',pl='
 
 const nReg=()=>S.cars.length+S.regs.length+S.casa.gastos.length+S.contas.itens.length+S.casa.listas.length+S.casa.compras.length+S.obj.length+S.trab.ganhos.length+S.trab.gastos.length+S.trab.ats.length;
 function undoInfo(){try{const p=JSON.parse(localStorage.getItem(KEY+'_prev'));return p&&p.d?p:null}catch(e){return null}}
-function bkStat(){const e=$('bks'),u=S.bk.ult;if(e)e.textContent=u?'Último backup: '+new Date(u).toLocaleDateString('pt-BR')+' ('+Math.floor((Date.now()-u)/864e5)+' dia(s) atrás)':'Nenhum backup feito neste aparelho ainda.'}
-function openBk(){$('bk').value=JSON.stringify(S);bkStat();const p=undoInfo(),b=$('bkU');b.style.display=p?'':'none';if(p)b.textContent='↩️ Desfazer última restauração ('+new Date(p.em).toLocaleDateString('pt-BR')+')';$('mBk').classList.add('on')}
+function bkStat(){const u=S.bk.ult,t=u?'Último backup: '+new Date(u).toLocaleDateString('pt-BR')+' ('+Math.floor((Date.now()-u)/864e5)+' dia(s) atrás)':'Nenhum backup feito neste aparelho ainda.';['bks','ajBks'].forEach(i=>{const e=$(i);if(e)e.textContent=t})}
+const BKD={sem:7,q15:15,mes:30};
+let bkTxt='',bkNome='',bkLido=null;
+const B64=b=>{const u=new Uint8Array(b);let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(t)},UB=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),
+ SHA=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,'0')).join(''),
+ KEYP=async(pw,salt,it)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])};
+function openBk(){bkTxt='';bkLido=null;$('bkR').style.display=$('bkSv').style.display=$('bkPv').style.display='none';$('bkPw').checked=false;$('bkP1').value=$('bkP2').value=$('bkH').value='';bkPwT();$('bkFr').value=S.bk.freq||'q15';bkStat();
+ const p=undoInfo(),b=$('bkU');b.style.display=p?'':'none';if(p)b.textContent='↩️ Desfazer última restauração ('+new Date(p.em).toLocaleDateString('pt-BR')+')';$('mBk').classList.add('on')}
+function bkPwT(){$('bkPwF').style.display=$('bkPw').checked?'':'none'}
+function bkFreq(v){S.bk.freq=v;save();render()}
+async function bkGerar(){const pw=$('bkPw').checked,p1=$('bkP1').value;
+ if(pw){if(p1.length<6){toast('A senha precisa ter pelo menos 6 caracteres');return}if(p1!==$('bkP2').value){toast('As senhas não conferem');return}if(!window.crypto||!crypto.subtle){toast('Este navegador não suporta senha. Salve sem senha.');return}}
+ try{const data=JSON.stringify(S),at=new Date().toISOString();let f;
+  if(pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=200000,key=await KEYP(p1,salt,it),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(data));f={app:'autogestor',fmt:1,at,enc:true,it,salt:B64(salt),iv:B64(iv),ct:B64(ct),hint:$('bkH').value.trim().slice(0,60)}}
+  else f={app:'autogestor',fmt:1,at,sum:window.crypto&&crypto.subtle?await SHA(data):'',data};
+  bkTxt=JSON.stringify(f);bkNome='autogestor-backup-'+at.slice(0,10)+'.json';
+  $('bkR').style.display='';$('bkR').textContent='Pronto: '+bkNome+' ('+Math.max(1,Math.round(bkTxt.length/1024))+' KB'+(pw?', protegido com senha':'')+'). Toque em "Salvar ou enviar".';$('bkSv').style.display='';$('bkP1').value=$('bkP2').value=''}
+ catch(e){toast('Não foi possível gerar o backup')}}
+function arquivoOut(nome,txt,mime,ok){const f=new File([txt],nome,{type:mime}),baixar=()=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=nome;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);if(ok)ok()};
+ if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:nome}).then(()=>{if(ok)ok()}).catch(e=>{if(!e||e.name!='AbortError')baixar()});else baixar()}
+function bkSalvar(){if(bkTxt)arquivoOut(bkNome,bkTxt,'application/json',()=>{bkOk();toast('Backup salvo')})}
+function bkLer(i){const f=i.files&&i.files[0];i.value='';if(!f)return;if(f.size>3e6){toast('Arquivo grande demais para ser um backup');return}
+ const r=new FileReader();r.onload=()=>bkAbrir(String(r.result));r.onerror=()=>toast('Não foi possível ler o arquivo');r.readAsText(f)}
+async function bkAbrir(t,pw){let f,d;try{f=JSON.parse(t)}catch(e){toast('Este arquivo não é um backup do AutoGestor');return}
+ try{if(f&&f.app=='autogestor'&&f.enc){if(!pw){bkLido={t};$('bkPv').style.display='';$('bkPv').innerHTML='<div class="ins">🔒 Este backup tem senha.'+(f.hint?' Dica: '+esc(f.hint):'')+'</div><input id="bkQ" type="password" placeholder="Senha do backup" autocomplete="off" style="margin-top:8px"><button class="btn" onclick="bkAbrir(bkLido.t,$(\'bkQ\').value)">Abrir backup</button>';return}
+   d=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:UB(f.iv)},await KEYP(pw,UB(f.salt),f.it),UB(f.ct)))}
+  else if(f&&f.app=='autogestor'&&typeof f.data=='string'){if(f.sum&&window.crypto&&crypto.subtle&&await SHA(f.data)!=f.sum){toast('O arquivo parece alterado ou corrompido');return}d=f.data}
+  else if(f&&f.cars&&f.trab)d=t;else throw 0}
+ catch(e){toast(f&&f.enc?'Senha incorreta ou arquivo alterado':'Backup inválido');return}
+ let x;try{x=carregar(JSON.parse(d))}catch(e){x=null}if(!x){toast('Backup inválido');return}
+ bkLido={d};const n=new Set(x.trab.ats.map(a=>ATK(a.cli))).size,c=[[x.trab.ats.length,'atendimento'],[n,'cliente'],[x.cars.length,'veículo'],[x.regs.length,'registro'],[x.casa.gastos.length+x.trab.gastos.length,'gasto'],[x.casa.listas.length,'lista']].filter(y=>y[0]).map(y=>y[0]+' '+y[1]+(y[0]>1?'s':'')).join(' • ');
+ $('bkPv').style.display='';$('bkPv').innerHTML='<div class="ins"><b>Backup'+(f.at?' de '+new Date(f.at).toLocaleDateString('pt-BR'):'')+'</b><br>'+(c||'Sem registros')+'<br><small>Restaurar substitui os dados deste aparelho. Você poderá desfazer depois.</small></div><button class="btn" onclick="bkRest()">♻️ Restaurar agora</button><button class="btn s" onclick="$(\'bkPv\').style.display=\'none\';bkLido=null">Cancelar</button>'}
+function bkRest(){const d=bkLido&&bkLido.d;if(!d)return;if(!confirm('Substituir os dados deste aparelho pelo backup? Você poderá desfazer depois.'))return;try{aplicar(JSON.parse(d),'Dados restaurados');bkLido=null;closeM()}catch(e){toast('Não foi possível restaurar')}}
 function bkOk(){S.bk.ult=Date.now();S.bk.cnt=nReg();S.bk.adiar=0;save();bkStat();render()}
 function bkAdia(){S.bk.adiar=Date.now()+7*864e5;save();render()}
 function bkAgora(){if(DBR)nuvem('s');else openBk()}
 function bkAl(){const b=S.bk,n=nReg();if(n<5||Date.now()<b.adiar)return[];const d=b.ult?Math.floor((Date.now()-b.ult)/864e5):0;
- const m=!b.ult?'Você ainda não fez backup dos seus dados.':d>=30?'Faz '+d+' dias sem backup.':n-b.cnt>=20?'Há muitos registros novos desde o último backup.':'';
+ const m=!b.ult?'Você ainda não fez backup dos seus dados.':d>=BKD[b.freq||'q15']?'Faz '+d+' dias sem backup.':n-b.cnt>=20?'Há muitos registros novos desde o último backup.':'';
  return m?['💾 <b>Backup:</b> '+m+'<br><button class="mini" style="margin:6px 4px 0 0" onclick="bkAgora()">Fazer backup</button><button class="mini" style="margin:6px 0 0" onclick="bkAdia()">Lembrar depois</button>']:[]}
 function aplicar(raw,msg){const x=carregar(raw);if(!x)throw 0;const d=DROP;
  try{localStorage.setItem(KEY+'_prev',JSON.stringify({em:Date.now(),d:S}))}catch(e){}
  S=x;S.bk.ult=Date.now();S.bk.cnt=nReg();S.bk.adiar=0;save();applyTheme(S.tema||'executivo');render();toast(msg+(d?' ('+d+' item(ns) inválido(s) ignorado(s))':''))}
-function restore(){try{const t=$('bk').value;if(!t.trim()||t.length>3e6)throw 0;if(!carregar(JSON.parse(t)))throw 0;
-  if(!confirm('Substituir os dados deste aparelho pelo backup colado? Você poderá desfazer depois.'))return;
-  aplicar(JSON.parse(t),'Dados restaurados');closeM()}catch(e){toast('Backup inválido. Cole o texto completo.')}}
 function desfazer(){try{const p=undoInfo();if(!p)throw 0;if(!carregar(JSON.parse(JSON.stringify(p.d))))throw 0;
   if(!confirm('Voltar aos dados de '+new Date(p.em).toLocaleString('pt-BR')+'?'))return;
   const cur=S;S=carregar(JSON.parse(JSON.stringify(p.d)));try{localStorage.setItem(KEY+'_prev',JSON.stringify({em:Date.now(),d:cur}))}catch(e){}
@@ -1233,8 +1269,9 @@ function openCsv(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
  $('csv').value=['Data;Área;Item;Local ou categoria;Valor (R$)'].concat(csvRows().map(r=>[r[0],q(r[1]),q(r[2]),q(r[3]),r[4].toFixed(2).replace('.',',')].join(';'))).join('\n');$('mCsv').classList.add('on')}
 let DLD=null,DBR=null;
 async function cap(n){try{return window.claude?await claude.use(n):null}catch(e){return null}}
-async function saveFile(name,data){if(!DLD){toast('Salvar arquivo não está disponível aqui. Use Copiar.');return}
- try{await DLD.save({filename:name,data:name.endsWith('.csv')?'\ufeff'+data:data});if(name=='backup-autogestor.json')bkOk()}catch(e){if(!e||e.code!='declined')toast('Não foi possível salvar o arquivo')}}
+async function saveFile(name,data){const txt=name.endsWith('.csv')?'\ufeff'+data:data;
+ if(!DLD){arquivoOut(name,txt,name.endsWith('.csv')?'text/csv':'application/json');return}
+ try{await DLD.save({filename:name,data:txt})}catch(e){if(!e||e.code!='declined')toast('Não foi possível salvar o arquivo')}}
 async function nuvem(m){if(!DBR){toast('Nuvem indisponível nesta conta');return}
  try{if(m=='s'){const j=JSON.stringify(S);if(j.length>240000){toast('Dados grandes demais para a nuvem. Use o arquivo de backup.');return}await DBR.set({json:j,at:Date.now()});$('nvs').textContent='Salvo na nuvem em '+new Date().toLocaleString('pt-BR');toast('Backup salvo na nuvem');bkOk()}
  else{const s=await DBR.get();if(!s.exists){toast('Ainda não há backup na nuvem');return}
